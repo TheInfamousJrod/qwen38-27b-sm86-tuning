@@ -2,6 +2,8 @@
 
 **Lossless SM86 (RTX 3090) optimization toolkit for `Qwen/Qwen3.8-27B`: up to `327.3 tok/s` in full unquantized BF16 (`4x RTX 3090`, full `262K` lossless BF16 KV cache) and `329.7 tok/s` in official FP8 (`2x RTX 3090`, `131K` lossless BF16 KV cache) with zero meaningful quality loss.**
 
+> **Live Interactive Benchmark Report & Raw Audit Receipts:** [View the full Qwen3.8-27B optimization report (speed ladders, CUDA roofline anatomy, LocalMaxxing receipts, and scrubbed HTML audit reports)](https://theinfamousjrod.github.io/qwen38-27b-sm86-tuning/)
+
 This repository provides a reproducible, fail-fast, environment-variable-gated vLLM overlay, standalone DFlash2 Kapitsa W4A16/W8A16 CPU packer, parameterized TP4 BF16 and TP2 FP8 launch scripts, and complete `torch.profiler`, `vllm-honest-bench`, and LocalMaxxing verification results for Ampere SM86 workstations.
 
 ---
@@ -145,7 +147,7 @@ See [`docs/PROFILING.md`](docs/PROFILING.md) for the complete `torch.profiler` s
 - **User-space NVLink4 & Pure-PCIe TP collectives:** [`TheInfamousJrod/vllm-nvlink-pair-comm`](https://github.com/TheInfamousJrod/vllm-nvlink-pair-comm)
 - **Inkling-2-Mini DFlash2 vLLM fixes:** [`TheInfamousJrod/inkling2-dflash2-vllm`](https://github.com/TheInfamousJrod/inkling2-dflash2-vllm)
 - **Inkling-2-Mini SM86 lossless tuning:** [`TheInfamousJrod/inkling2-sm86-lossless-tuning`](https://github.com/TheInfamousJrod/inkling2-sm86-lossless-tuning)
-- **Honest end-to-end speed + quality benchmark suite:** [`TheInfamousJrod/vllm-honest-bench-speed-and-quality-tests`](https://github.com/TheInfamousJrod/vllm-honest-bench-speed-and-quality-tests)
+- **End-to-end speed + quality benchmark suite:** [`TheInfamousJrod/vllm-honest-bench-speed-and-quality-tests`](https://github.com/TheInfamousJrod/vllm-honest-bench-speed-and-quality-tests)
 
 ### Upstream Attributions (All Apache 2.0 / Permissive)
 - **Target models:** Qwen Team (`Qwen/Qwen3.8-27B`, `Qwen/Qwen3.8-27B-FP8`)

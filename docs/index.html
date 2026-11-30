@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Qwen3.8-27B on RTX 3090s: 327 tok/s 4x BF16 &amp; 330 tok/s 2x FP8 Optimization Report</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-alt: #f1f5f9;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --hero-bg: #0b1120;
+    --hero-surface: #131c31;
+    --emerald: #059669;
+    --emerald-bg: #ecfdf5;
+    --emerald-border: #a7f3d0;
+    --blue: #2563eb;
+    --blue-bg: #eff6ff;
+    --blue-border: #bfdbfe;
+    --violet: #7c3aed;
+    --violet-bg: #f5f3ff;
+    --violet-border: #ddd6fe;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --amber-border: #fde68a;
+    --rose: #e11d48;
+    --rose-bg: #fff1f2;
+    --slate-bar: #94a3b8;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(15,23,42,0.06), 0 6px 20px rgba(15,23,42,0.04);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Top sticky nav */
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 17, 32, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    padding: 0 24px;
+  }
+  .topnav-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 54px;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #f8fafc;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #34d399, #3b82f6);
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+  }
+  .nav-links {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-links a {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color 0.15s;
+  }
+  .nav-links a:hover { color: #ffffff; }
+  .print-btn {
+    background: rgba(255,255,255,0.1);
+    color: #f8fafc;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .print-btn:hover { background: rgba(255,255,255,0.18); }
+
+  /* Hero */
+  .hero {
+    background: radial-gradient(1200px 520px at 15% -10%, rgba(37, 99, 235, 0.28), transparent 60%),
+                radial-gradient(900px 460px at 88% 0%, rgba(16, 185, 129, 0.22), transparent 55%),
+                var(--hero-bg);
+    color: #f8fafc;
+    padding: 52px 24px 64px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .hero-inner {
+    max-width: 1220px;
+    margin: 0 auto;
+  }
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #6ee7b7;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    margin: 0 0 14px;
+    font-size: clamp(28px, 4vw, 44px);
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    font-weight: 800;
+    max-width: 960px;
+  }
+  .hero-sub {
+    margin: 0 0 28px;
+    color: #cbd5e1;
+    font-size: 16.5px;
+    max-width: 860px;
+    line-height: 1.6;
+  }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 18px;
+    font-size: 12.5px;
+    color: #94a3b8;
+    margin-bottom: 34px;
+  }
+  .hero-meta span strong { color: #e2e8f0; }
+
+  /* KPI Grid in Hero */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+    gap: 14px;
+  }
+  .kpi-card {
+    background: rgba(19, 28, 49, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: var(--radius);
+    padding: 18px 18px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent, #10b981);
+  }
+  .kpi-label {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #94a3b8;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .kpi-val {
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  .kpi-delta {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+  }
+  .kpi-delta.blue { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+  .kpi-delta.violet { background: rgba(139, 92, 246, 0.22); color: #c4b5fd; }
+  .kpi-delta.amber { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+  .kpi-sub {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+
+  /* Main Container */
+  .container {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 36px 24px 72px;
+  }
+  section {
+    margin-bottom: 44px;
+    scroll-margin-top: 72px;
+  }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+  }
+  .sec-num {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--blue);
+    margin-right: 8px;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .sec-desc {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 0 0 18px;
+    max-width: 920px;
+  }
+
+  /* Cards & Grids */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+  @media (max-width: 920px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+
+  /* Callout */
+  .callout {
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    border: 1px solid var(--blue-border);
+    background: linear-gradient(180deg, #f8fbff, #eff6ff);
+    margin-bottom: 20px;
+  }
+  .callout.emerald {
+    border-color: var(--emerald-border);
+    background: linear-gradient(180deg, #f2fdf8, #ecfdf5);
+  }
+  .callout.amber {
+    border-color: var(--amber-border);
+    background: linear-gradient(180deg, #fffdf5, #fffbeb);
+  }
+  .callout-title {
+    font-weight: 750;
+    font-size: 14.5px;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+  }
+  .callout p, .callout li {
+    margin: 4px 0;
+    font-size: 13.8px;
+    color: var(--ink-2);
+  }
+  .callout ul { margin: 8px 0 0; padding-left: 20px; }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.2px;
+  }
+  th {
+    background: #f8fafc;
+    color: var(--ink-2);
+    font-weight: 700;
+    text-align: left;
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--border-strong);
+    white-space: nowrap;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  td {
+    padding: 10px 13px;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #f8fafc; }
+  tr.highlight-row { background: #ecfdf5 !important; font-weight: 600; }
+  tr.subhead-row td {
+    background: #f1f5f9;
+    font-weight: 700;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+    padding: 7px 13px;
+  }
+  .r { text-align: right; }
+
+  /* Badges & Pills */
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill.green { background: var(--emerald-bg); color: #047857; border: 1px solid var(--emerald-border); }
+  .pill.blue { background: var(--blue-bg); color: #1d4ed8; border: 1px solid var(--blue-border); }
+  .pill.violet { background: var(--violet-bg); color: #6d28d9; border: 1px solid var(--violet-border); }
+  .pill.amber { background: var(--amber-bg); color: #b45309; border: 1px solid var(--amber-border); }
+  .pill.slate { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+  .pill.rose { background: var(--rose-bg); color: #be123c; border: 1px solid #fecdd3; }
+
+  /* Chart wrappers */
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px 16px;
+    box-shadow: var(--shadow);
+  }
+  .chart-title {
+    font-size: 15.5px;
+    font-weight: 750;
+    color: var(--ink);
+    margin: 0 0 4px;
+  }
+  .chart-sub {
+    font-size: 12.8px;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+  .swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  svg.chart {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  /* Code blocks */
+  pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 14px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 12.2px;
+    line-height: 1.5;
+    overflow-x: auto;
+    margin: 10px 0 0;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    background: #f1f5f9;
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #0f172a;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+
+  /* Tier cards */
+  .tier-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--tier-c, var(--blue));
+    border-radius: var(--radius-sm);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+  .tier-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .tier-title {
+    font-weight: 750;
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+  .tier-body {
+    font-size: 13.2px;
+    color: var(--ink-2);
+  }
+  .tier-body ul { margin: 6px 0 0; padding-left: 18px; }
+  .tier-body li { margin-bottom: 4px; }
+
+  /* Package cards */
+  .pkg-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .pkg-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .pkg-name {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  /* Scorecard strip */
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .score-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    text-align: center;
+  }
+  .score-box .big {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--emerald);
+  }
+  .score-box .lbl {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+    font-weight: 600;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+    color: var(--muted);
+    font-size: 12.5px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+
+  /* Action button strip in hero & raw report bar */
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 26px;
+  }
+  .btn-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+    transition: transform 0.12s, background 0.15s, border-color 0.15s;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(19, 28, 49, 0.85);
+    color: #e2e8f0;
+  }
+  .btn-link:hover {
+    background: rgba(30, 41, 59, 0.98);
+    border-color: rgba(148, 163, 184, 0.55);
+    transform: translateY(-1px);
+  }
+  .btn-link.primary {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.48);
+    color: #6ee7b7;
+  }
+  .btn-link.primary:hover {
+    background: rgba(16, 185, 129, 0.28);
+  }
+  .btn-link.blue {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: rgba(96, 165, 250, 0.45);
+    color: #93c5fd;
+  }
+  .btn-link.blue:hover {
+    background: rgba(59, 130, 246, 0.28);
+  }
+  .pkg-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-size: 12.8px;
+    font-weight: 700;
+    text-decoration: none;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #1e293b;
+    transition: background 0.15s;
+  }
+  .pkg-link:hover { background: #1e293b; }
+  .hero code, .raw-banner code {
+    background: rgba(255, 255, 255, 0.13);
+    color: #e2e8f0;
+  }
+  .raw-banner {
+    margin-top: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    background: linear-gradient(135deg, #0b1120, #131c31);
+    color: #f8fafc;
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+  }
+  .raw-banner h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 750;
+  }
+  .raw-banner p {
+    margin: 0;
+    font-size: 13.2px;
+    color: #cbd5e1;
+  }
+  .raw-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  @media print {
+    .topnav, .print-btn { display: none !important; }
+    body { background: #ffffff; }
+    .hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 28px 20px 32px; }
+    .kpi-card, .card, .chart-card, .table-wrap, .pkg-card, .tier-card {
+      box-shadow: none !important;
+      break-inside: avoid;
+    }
+    section { break-inside: auto; margin-bottom: 24px; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <div class="topnav-inner">
+    <div class="brand"><span class="brand-dot"></span> Qwen3.8-27B · RTX 3090 Report</div>
+    <div class="nav-links">
+      <a href="#baseline">Baseline</a>
+      <a href="#charts">Charts</a>
+      <a href="#tables">Full Metrics</a>
+      <a href="#profiling">CUDA Roofline</a>
+      <a href="#quality">Quality &amp; Recall</a>
+      <a href="#github">GitHub &amp; Receipts</a>
+    </div>
+    <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">Lossless SM86 Optimization · Verified LocalMaxxing &amp; Quality-Gated Benchmarks · Nov 30, 2026</div>
+    <h1>Qwen3.8-27B on RTX 3090s: 327 tok/s 4&times; BF16 &amp; 330 tok/s 2&times; FP8</h1>
+    <p class="hero-sub">
+      End-to-end engineering report pushing <code>Qwen/Qwen3.8-27B</code> from <code>48.7 tok/s</code> vanilla BF16 up to <strong>327.3 tok/s</strong> in full unquantized BF16 (4&times; RTX 3090, full <code>262K</code> lossless BF16 KV) and <strong>329.7 tok/s</strong> in official FP8 (2&times; RTX 3090, <code>131K</code> lossless BF16 KV), combining user-space NVLink4 pair collectives, SM86 Triton/FlashInfer/GDN kernel tuning, and <code>Kapitsa</code> block-diffusion speculative decoding with zero meaningful quality loss.
+    </p>
+    <div class="hero-meta">
+      <span><strong>Platform:</strong> ASUS Pro WS WRX80E-SAGE · Threadripper PRO 3955WX · 256 GB ECC · 330 W TDP</span>
+      <span><strong>4&times; 3090 (TP4):</strong> 2&times; NVLink4 pairs · Full BF16 · 250K to 262K BF16 KV</span>
+      <span><strong>2&times; 3090 (TP2):</strong> 1&times; NVLink4 pair · Official FP8 · 80K to 131K BF16 KV</span>
+      <span><strong>Engine:</strong> vLLM 0.34.0rc1 + SM86 Overlay + Kapitsa DFlash2 (k=11)</span>
+    </div>
+
+    <div class="hero-actions">
+      <a class="btn-link primary" href="https://github.com/TheInfamousJrod/qwen38-27b-sm86-tuning" target="_blank" rel="noopener">GitHub: qwen38-27b-sm86-tuning</a>
+      <a class="btn-link primary" href="https://github.com/TheInfamousJrod/vllm-nvlink-pair-comm" target="_blank" rel="noopener">GitHub: vllm-nvlink-pair-comm</a>
+      <a class="btn-link" href="https://theinfamousjrod.github.io/inkling2-sm86-lossless-tuning/" target="_blank" rel="noopener">Inkling-2-Mini Report &rarr;</a>
+      <a class="btn-link blue" href="./tp4-bf16-kapitsa-bench-report.html">Raw 4x BF16 Audit</a>
+      <a class="btn-link blue" href="./tp2-fp8-kapitsa-bench-report.html">Raw 2x FP8 Audit</a>
+      <a class="btn-link" href="./tp4-bf16-vanilla-bench-report.html">Vanilla BF16 Gold</a>
+    </div>
+
+    <div class="kpi-grid num">
+      <div class="kpi-card" style="--accent:#10b981;">
+        <div class="kpi-label">4&times; 3090 BF16: Peak Decode</div>
+        <div class="kpi-val">327.3 tok/s</div>
+        <div class="kpi-delta">6.72&times; vs Vanilla (48.7) | Full 262K KV</div>
+        <div class="kpi-sub">Kapitsa-W4A16 (k=11, 301,885 BF16 KV) · Public Kapitsa BF16: 289.3 to 298.0 tok/s</div>
+      </div>
+      <div class="kpi-card" style="--accent:#06b6d4;">
+        <div class="kpi-label">2&times; 3090 FP8: Peak Decode</div>
+        <div class="kpi-val">329.7 tok/s</div>
+        <div class="kpi-delta blue">6.24&times; vs Vanilla FP8 (52.8) | 131K KV</div>
+        <div class="kpi-sub">Kapitsa-W4A16 (k=11, 135,729 BF16 KV) · Public Kapitsa BF16: 291.0 tok/s (187.4 code)</div>
+      </div>
+      <div class="kpi-card" style="--accent:#3b82f6;">
+        <div class="kpi-label">Long-Context Decode (228K / 64K)</div>
+        <div class="kpi-val">186 / 214 tok/s</div>
+        <div class="kpi-delta blue">4.81&times; Faster at 228K (vs 38.7 Vanilla)</div>
+        <div class="kpi-sub">4x BF16: 200 to 221 tok/s (16K..64K), 186.2 at 228K · 2x FP8: 213.8 tok/s at 64K</div>
+      </div>
+      <div class="kpi-card" style="--accent:#8b5cf6;">
+        <div class="kpi-label">CUDA HBM Roofline Utilization</div>
+        <div class="kpi-val">91 to 93%</div>
+        <div class="kpi-delta violet">849 GB/s GEMMs · 870 GB/s lm_head</div>
+        <div class="kpi-sub">Target BF16 GEMMs consume 71.1% of step time at hardware HBM ceiling (936 GB/s)</div>
+      </div>
+      <div class="kpi-card" style="--accent:#10b981;">
+        <div class="kpi-label">Quality &amp; Recall Gates (Both Rigs)</div>
+        <div class="kpi-val">83.07% MMLU</div>
+        <div class="kpi-delta">Exact 947/1140 Match (BF16 = FP8)</div>
+        <div class="kpi-sub">GSM8K: 98.5% (4x) / 97.5% (2x) · 14/14 goldens · 3/3 tools · 100% cold &amp; warm recall</div>
+      </div>
+      <div class="kpi-card" style="--accent:#f59e0b;">
+        <div class="kpi-label">Verified Thermals &amp; Guard</div>
+        <div class="kpi-val">&le; 75 &deg;C</div>
+        <div class="kpi-delta amber">55 to 71 &deg;C (4x) · 61 to 75 &deg;C (2x)</div>
+        <div class="kpi-sub">1 Hz 78 &deg;C hard thermal guard + ThermalPaceProxy on sustained 2x evals (330 W)</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- SECTION 1: BASELINE VALIDATION -->
+  <section id="baseline">
+    <div class="sec-head">
+      <h2><span class="sec-num">01</span>Baseline Validation &amp; Attribution</h2>
+      <span class="pill blue">Methodology &amp; Losslessness</span>
+    </div>
+    <div class="callout">
+      <div class="callout-title">Strict Apples-to-Apples Baselines &amp; Why Drafter Quantization Is Lossless</div>
+      <p>Every optimization and 8-bit candidate in this project was gated against our full unquantized BF16 vanilla gold reference (<code>Qwen/Qwen3.8-27B</code>, stock vLLM <code>0.34.0rc1</code>, PYNCCL, <code>spec=none</code>: <code>48.67 tok/s</code>, <code>98.0%</code> GSM8K-200, <code>14/14</code> goldens, <code>100%</code> cold/warm recall up to <code>240K</code>).</p>
+      <ul>
+        <li><strong>LocalMaxxing Submission Policy:</strong> Every LocalMaxxing submission was run strictly with <strong>unmodified public Hugging Face checkpoints</strong> (<code>Qwen/Qwen3.8-27B</code>, <code>Qwen/Qwen3.8-27B-FP8</code>, and <code>nace-ai/Qwen3.8-27B-DFlash2-Kapitsa</code>), validated via <code>validate-local</code> and server <code>dry-run</code> (<code>verifiedRun: true</code>, zero <code>SUSPICIOUS</code> flags). Our locally CPU-packed <code>Kapitsa-W4A16</code> / <code>W8A16</code> peaks (<code>327.3</code> / <code>329.7 tok/s</code>) are documented transparently here and reproducible in 15 seconds via <code>tools/quantize_kapitsa_drafter.py</code>.</li>
+        <li><strong>Why Packing the Kapitsa Drafter to W4A16/W8A16 Has Zero Quality Loss:</strong> In speculative decoding (DFlash2), the target model verifies every drafted token in parallel using exact rejection sampling (exact greedy argmax match at <code>temperature=0</code>, or exact target distribution rejection sampling at <code>temperature&gt;0</code>). If a quantized drafter proposes a different token than the BF16 drafter, the target model rejects it and emits its own exact token. Quantizing the drafter trades acceptance rate vs. draft latency only, never output quality.</li>
+        <li><strong>Hardware Precondition &amp; Upstream Credits:</strong> All runs operated on the same host with <code>iommu=pt</code> and <a href="https://github.com/Zagitta/gpu-unlock" target="_blank" rel="noopener"><code>Zagitta/gpu-unlock</code></a> active in both Baseline and Final runs. SM86 kernel optimizations (<code>E006/E042/E043/E044/E045/E046/E052/E058</code>) are adapted from <a href="https://github.com/uraniumchonk/llm-engine-qwen-optimization" target="_blank" rel="noopener"><code>uraniumchonk/llm-engine-qwen-optimization</code></a> (Apache 2.0).</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- SECTION 2: VISUAL CHARTS -->
+  <section id="charts">
+    <div class="sec-head">
+      <h2><span class="sec-num">02</span>Visual Speed Ladder: 4&times; 3090 BF16 &amp; 2&times; 3090 8-Bit</h2>
+      <span class="pill green">Up to 6.72&times; Over Vanilla</span>
+    </div>
+    <p class="sec-desc">
+      Comparing sustained single-stream decode (<code>reasoning-v1</code> / greedy decode probe, <code>temp=0</code>) across every milestone from stock vanilla vLLM to our final SM86 overlay + <code>Kapitsa</code> stack.
+    </p>
+
+    <div class="grid-2" style="margin-bottom:20px;">
+      <!-- CHART A: 4x 3090 BF16 Ladder -->
+      <div class="chart-card">
+        <div class="chart-title">4&times; RTX 3090 (96 GB): Full Unquantized BF16 Decode Ladder (tok/s)</div>
+        <div class="chart-sub">100% BF16 weights + 100% lossless BF16 KV cache (250K to 262K context)</div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:#94a3b8;"></span>Vanilla / MTP Baseline</span>
+          <span class="legend-item"><span class="swatch" style="background:#2563eb;"></span>Public HF DFlash2 / Kapitsa</span>
+          <span class="legend-item"><span class="swatch" style="background:#059669;"></span>Local CPU-Packed Kapitsa (Full 262K)</span>
+        </div>
+        <svg class="chart num" viewBox="0 0 560 285" role="img" aria-label="4x RTX 3090 BF16 decode speed ladder">
+          <!-- max=360 tok/s, y=232..24 (h=208, 0.5778 px/tok) -->
+          <g stroke="#e2e8f0" stroke-width="1">
+            <line x1="42" y1="232" x2="545" y2="232" stroke="#cbd5e1"/>
+            <line x1="42" y1="174.2" x2="545" y2="174.2" stroke-dasharray="3,3"/>
+            <line x1="42" y1="116.4" x2="545" y2="116.4" stroke-dasharray="3,3"/>
+            <line x1="42" y1="58.7" x2="545" y2="58.7" stroke-dasharray="3,3"/>
+          </g>
+          <g fill="#64748b" font-size="10.5" text-anchor="end">
+            <text x="36" y="235">0</text>
+            <text x="36" y="177">100</text>
+            <text x="36" y="119">200</text>
+            <text x="36" y="62">300</text>
+          </g>
+          <!-- 7 bars: x centers at 78, 148, 218, 288, 358, 428, 498 -->
+          <rect x="57" y="203.9" width="42" height="28.1" rx="4" fill="#94a3b8"/>
+          <text x="78" y="198.9" fill="#475569" font-size="10.5" font-weight="700" text-anchor="middle">48.7</text>
+          <text x="78" y="248" fill="#334155" font-size="9.8" font-weight="700" text-anchor="middle">Vanilla</text>
+          <text x="78" y="261" fill="#64748b" font-size="9.2" text-anchor="middle">1.00&times;</text>
+
+          <rect x="127" y="175.2" width="42" height="56.8" rx="4" fill="#94a3b8"/>
+          <text x="148" y="170.2" fill="#475569" font-size="10.5" font-weight="700" text-anchor="middle">98.3</text>
+          <text x="148" y="248" fill="#334155" font-size="9.8" font-weight="700" text-anchor="middle">MTP k=3</text>
+          <text x="148" y="261" fill="#64748b" font-size="9.2" text-anchor="middle">2.02&times;</text>
+
+          <rect x="197" y="91.0" width="42" height="141.0" rx="4" fill="#60a5fa"/>
+          <text x="218" y="86.0" fill="#1d4ed8" font-size="10.5" font-weight="700" text-anchor="middle">244.1</text>
+          <text x="218" y="248" fill="#334155" font-size="9.8" font-weight="700" text-anchor="middle">incoai k=7</text>
+          <text x="218" y="261" fill="#2563eb" font-size="9.2" text-anchor="middle">5.02&times;</text>
+
+          <rect x="267" y="85.6" width="42" height="146.4" rx="4" fill="#60a5fa"/>
+          <text x="288" y="80.6" fill="#1d4ed8" font-size="10.5" font-weight="700" text-anchor="middle">253.4</text>
+          <text x="288" y="248" fill="#334155" font-size="9.8" font-weight="700" text-anchor="middle">syvai W4</text>
+          <text x="288" y="261" fill="#2563eb" font-size="9.2" text-anchor="middle">5.21&times;</text>
+
+          <rect x="337" y="59.8" width="42" height="172.2" rx="4" fill="#2563eb"/>
+          <text x="358" y="54.8" fill="#1d4ed8" font-size="10.5" font-weight="800" text-anchor="middle">298.0</text>
+          <text x="358" y="248" fill="#334155" font-size="9.8" font-weight="700" text-anchor="middle">Kapitsa</text>
+          <text x="358" y="261" fill="#2563eb" font-size="9.2" font-weight="700" text-anchor="middle">6.12&times; (HF)</text>
+
+          <rect x="407" y="55.8" width="42" height="176.2" rx="4" fill="#10b981"/>
+          <text x="428" y="50.8" fill="#047857" font-size="10.5" font-weight="800" text-anchor="middle">305.0</text>
+          <text x="428" y="248" fill="#334155" font-size="9.8" font-weight="700" text-anchor="middle">Kap W8</text>
+          <text x="428" y="261" fill="#059669" font-size="9.2" font-weight="700" text-anchor="middle">6.27&times;</text>
+
+          <rect x="477" y="42.9" width="42" height="189.1" rx="4" fill="#059669"/>
+          <text x="498" y="37.9" fill="#047857" font-size="11" font-weight="800" text-anchor="middle">327.3</text>
+          <text x="498" y="248" fill="#0f172a" font-size="9.8" font-weight="800" text-anchor="middle">Kap W4</text>
+          <text x="498" y="261" fill="#059669" font-size="9.5" font-weight="800" text-anchor="middle">6.72&times;</text>
+        </svg>
+      </div>
+
+      <!-- CHART B: 2x 3090 8-Bit Ladder -->
+      <div class="chart-card">
+        <div class="chart-title">2&times; RTX 3090 (48 GB): 8-Bit Decode Ladder (tok/s)</div>
+        <div class="chart-sub">Official Qwen3.8-27B-FP8 (exact BF16 MMLU match) + lossless BF16 KV (80K to 131K)</div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="background:#94a3b8;"></span>Vanilla 8-Bit Baseline</span>
+          <span class="legend-item"><span class="swatch" style="background:#2563eb;"></span>Public HF DFlash2 / Kapitsa</span>
+          <span class="legend-item"><span class="swatch" style="background:#059669;"></span>Local CPU-Packed Kapitsa-W4 (131K)</span>
+        </div>
+        <svg class="chart num" viewBox="0 0 560 285" role="img" aria-label="2x RTX 3090 8-bit decode speed ladder">
+          <g stroke="#e2e8f0" stroke-width="1">
+            <line x1="42" y1="232" x2="545" y2="232" stroke="#cbd5e1"/>
+            <line x1="42" y1="174.2" x2="545" y2="174.2" stroke-dasharray="3,3"/>
+            <line x1="42" y1="116.4" x2="545" y2="116.4" stroke-dasharray="3,3"/>
+            <line x1="42" y1="58.7" x2="545" y2="58.7" stroke-dasharray="3,3"/>
+          </g>
+          <g fill="#64748b" font-size="10.5" text-anchor="end">
+            <text x="36" y="235">0</text>
+            <text x="36" y="177">100</text>
+            <text x="36" y="119">200</text>
+            <text x="36" y="62">300</text>
+          </g>
+          <!-- 5 bars centered at 92, 192, 292, 392, 492 -->
+          <rect x="64" y="201.5" width="56" height="30.5" rx="4" fill="#94a3b8"/>
+          <text x="92" y="196.5" fill="#475569" font-size="10.5" font-weight="700" text-anchor="middle">52.8</text>
+          <text x="92" y="248" fill="#334155" font-size="10" font-weight="700" text-anchor="middle">Vanilla FP8</text>
+          <text x="92" y="261" fill="#64748b" font-size="9.5" text-anchor="middle">1.00&times;</text>
+
+          <rect x="164" y="79.8" width="56" height="152.2" rx="4" fill="#8b5cf6"/>
+          <text x="192" y="74.8" fill="#6d28d9" font-size="10.5" font-weight="700" text-anchor="middle">263.4</text>
+          <text x="192" y="248" fill="#334155" font-size="10" font-weight="700" text-anchor="middle">W8A8+Kap</text>
+          <text x="192" y="261" fill="#7c3aed" font-size="9.5" text-anchor="middle">175.9 code</text>
+
+          <rect x="264" y="79.6" width="56" height="152.4" rx="4" fill="#60a5fa"/>
+          <text x="292" y="74.6" fill="#1d4ed8" font-size="10.5" font-weight="700" text-anchor="middle">263.7</text>
+          <text x="292" y="248" fill="#334155" font-size="10" font-weight="700" text-anchor="middle">FP8+syvai</text>
+          <text x="292" y="261" fill="#2563eb" font-size="9.5" text-anchor="middle">179.8 code</text>
+
+          <rect x="364" y="63.6" width="56" height="168.4" rx="4" fill="#2563eb"/>
+          <text x="392" y="58.6" fill="#1d4ed8" font-size="10.5" font-weight="800" text-anchor="middle">291.4</text>
+          <text x="392" y="248" fill="#334155" font-size="10" font-weight="700" text-anchor="middle">FP8+Kapitsa</text>
+          <text x="392" y="261" fill="#2563eb" font-size="9.5" font-weight="700" text-anchor="middle">5.51&times; (HF)</text>
+
+          <rect x="464" y="41.5" width="56" height="190.5" rx="4" fill="#059669"/>
+          <text x="492" y="36.5" fill="#047857" font-size="11" font-weight="800" text-anchor="middle">329.7</text>
+          <text x="492" y="248" fill="#0f172a" font-size="10" font-weight="800" text-anchor="middle">FP8+Kap W4</text>
+          <text x="492" y="261" fill="#059669" font-size="9.5" font-weight="800" text-anchor="middle">6.24&times; (131K)</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: FULL BENCHMARK TABLES & LOCALMAXXING -->
+  <section id="tables">
+    <div class="sec-head">
+      <h2><span class="sec-num">03</span>Complete 8-Bit Shootout, Optimization Sweep &amp; Verified LocalMaxxing Receipts</h2>
+      <span class="pill blue">All Submissions APPROVED</span>
+    </div>
+
+    <div class="table-wrap" style="margin-bottom:20px;">
+      <table class="num">
+        <thead>
+          <tr>
+            <th>2&times; RTX 3090 8-Bit Shootout (Stock vLLM, spec=none)</th>
+            <th>Linear Kernel</th>
+            <th class="r">Vanilla Decode</th>
+            <th class="r">ms/step</th>
+            <th class="r">c=4 Agg</th>
+            <th class="r">MMLU-1140 (vs 83.07% BF16)</th>
+            <th class="r">Tools</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="highlight-row">
+            <td><strong><code>Qwen/Qwen3.8-27B-FP8</code></strong> (Official First-Party)</td>
+            <td><code>MarlinFP8</code> W8A16</td>
+            <td class="r"><strong>52.83 tok/s</strong></td>
+            <td class="r"><strong>18.93 ms</strong></td>
+            <td class="r"><strong>194.1 tok/s</strong></td>
+            <td class="r"><strong>83.25% (949/1140, +0.18%)</strong></td>
+            <td class="r">4/4</td>
+          </tr>
+          <tr>
+            <td><code>lued/Qwen3.8-27B-INT8-W8A16-MTP</code></td>
+            <td><code>Marlin</code> INT8 W8A16</td>
+            <td class="r">52.44 tok/s</td>
+            <td class="r">19.07 ms</td>
+            <td class="r">192.7 tok/s</td>
+            <td class="r">82.46% (940/1140, -0.61%)</td>
+            <td class="r">4/4</td>
+          </tr>
+          <tr>
+            <td><code>Freaksterz/Qwen3.8-27B-SmoothQuant-W8A8-INT8</code></td>
+            <td><code>CutlassInt8</code> + <code>Marlin</code></td>
+            <td class="r">49.18 tok/s</td>
+            <td class="r">20.33 ms</td>
+            <td class="r">184.7 tok/s</td>
+            <td class="r">83.77% (955/1140, +0.70%)</td>
+            <td class="r">4/4</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap">
+      <table class="num">
+        <thead>
+          <tr>
+            <th>Rig &amp; Public HF Model</th>
+            <th>LocalMaxxing Benchmark (Public Kapitsa k=11)</th>
+            <th class="r">Result</th>
+            <th class="r">TTFT / Temp</th>
+            <th>Verified Status &amp; Run ID</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="subhead-row"><td colspan="5">4&times; RTX 3090 (TP4, Full Unquantized BF16, 250K Lossless BF16 KV)</td></tr>
+          <tr class="highlight-row">
+            <td><code>Qwen/Qwen3.8-27B</code> (BF16)</td>
+            <td><code>reasoning-v1</code> (temp=0, 3 iter)</td>
+            <td class="r"><strong>289.3 tok/s</strong></td>
+            <td class="r">173.1 ms · 55 &deg;C</td>
+            <td><span class="pill green">APPROVED · verified</span> <code>cmx2q7jze001pny01h34b8z83</code></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B</code> (BF16)</td>
+            <td><code>code-v1</code> (temp=0, 3 iter)</td>
+            <td class="r"><strong>144.7 tok/s</strong></td>
+            <td class="r">149.0 ms · 57 &deg;C</td>
+            <td><span class="pill green">APPROVED · verified</span> <code>cmx2q7r0w001sny01m9pbiq9j</code></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B</code> (BF16)</td>
+            <td>KV-Cache Sweep (16K, 65K, 131K, 200K)</td>
+            <td class="r">All 4 context levels</td>
+            <td class="r">180 ms @ 16K</td>
+            <td><span class="pill green">4/4 APPROVED</span> <code>cmx2r06c5...</code> to <code>cmx2r0eeb...</code></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B</code> (BF16)</td>
+            <td>18-Cell Inference Matrix (0..200K &times; c=1,2,4)</td>
+            <td class="r">10 decode + 3 prefill</td>
+            <td class="r">Zero loops</td>
+            <td><span class="pill green">APPROVED · verified</span></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B</code> (BF16)</td>
+            <td>GSM8K Eval Shard (102 Qs)</td>
+            <td class="r"><strong>97.06% (99/102)</strong></td>
+            <td class="r">74 &deg;C max</td>
+            <td><span class="pill green">APPROVED</span> <code>cmx2qyntv006hny0178bc38gb</code></td>
+          </tr>
+          <tr class="subhead-row"><td colspan="5">2&times; RTX 3090 (TP2, Official FP8, 80K Lossless BF16 KV)</td></tr>
+          <tr class="highlight-row">
+            <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
+            <td><code>reasoning-v1</code> (temp=0, 3 iter)</td>
+            <td class="r"><strong>291.0 tok/s</strong></td>
+            <td class="r">163.1 ms · 62 &deg;C</td>
+            <td><span class="pill blue">APPROVED · verified</span> <code>cmx2v6z4p00hgny01o29jpt5l</code></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
+            <td><code>code-v1</code> (temp=0, 3 iter)</td>
+            <td class="r"><strong>143.7 tok/s</strong></td>
+            <td class="r">137.1 ms · 61 &deg;C</td>
+            <td><span class="pill blue">APPROVED · verified</span> <code>cmx2v7hw600hjny01if865ejd</code></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
+            <td>KV-Cache Sweep (16K, 65K)</td>
+            <td class="r">Both context levels</td>
+            <td class="r">Lossless BF16 KV</td>
+            <td><span class="pill blue">2/2 APPROVED</span> <code>cmx2v8f0b...</code> &amp; <code>cmx2v8fse...</code></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
+            <td>Inference Matrix (0..64K &times; c=1,2,4)</td>
+            <td class="r">6 decode + 2 prefill</td>
+            <td class="r">Zero loops</td>
+            <td><span class="pill blue">APPROVED · verified</span></td>
+          </tr>
+          <tr>
+            <td><code>Qwen/Qwen3.8-27B-FP8</code></td>
+            <td>GSM8K Eval Shard (102 Qs, ThermalPaceProxy)</td>
+            <td class="r"><strong>98.04% (100/102)</strong></td>
+            <td class="r">74 &deg;C cap</td>
+            <td><span class="pill blue">APPROVED</span> <code>cmx2voa5300ijny013s6w3fpe</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 4: CUDA PROFILER STEP ANATOMY & KEY DISCOVERIES -->
+  <section id="profiling">
+    <div class="sec-head">
+      <h2><span class="sec-num">04</span>CUDA Profiler Step Anatomy, HBM Roofline &amp; Key SM86 Discoveries</h2>
+      <span class="pill violet">22.55 ms/step Breakdown</span>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:20px;">
+      <div class="chart-card">
+        <div class="chart-title">4&times; 3090 BF16 Verified Step Anatomy (22.55 ms/step, batch=1, k=7)</div>
+        <div class="chart-sub">Measured via <code>torch.profiler</code> inside FULL_DECODE_ONLY CUDA-graph replay</div>
+        <svg class="chart num" viewBox="0 0 560 250" role="img" aria-label="CUDA kernel breakdown of 22.55 ms decode step">
+          <!-- Horizontal bars, max=16 ms -> 330px (20.625 px/ms), label x=180, bar x=188 -->
+          <g font-size="11" fill="#334155" font-weight="600">
+            <text x="180" y="32" text-anchor="end">Target BF16 GEMMs (91% HBM)</text>
+            <rect x="188" y="18" width="315.8" height="20" rx="4" fill="#2563eb"/>
+            <text x="510" y="32" fill="#1d4ed8" font-weight="800">15.31 ms</text>
+
+            <text x="180" y="66" text-anchor="end">TP4_HIERAR AR (145 calls)</text>
+            <rect x="188" y="52" width="64.6" height="20" rx="4" fill="#7c3aed"/>
+            <text x="260" y="66" fill="#6d28d9" font-weight="700">3.13 ms (21.5 us)</text>
+
+            <text x="180" y="100" text-anchor="end">GDN Linear-Attn MTP</text>
+            <rect x="188" y="86" width="21.7" height="20" rx="4" fill="#06b6d4"/>
+            <text x="217" y="100" fill="#0e7490" font-weight="700">1.05 ms</text>
+
+            <text x="180" y="134" text-anchor="end">Attn, SWA, Norms, Conv1d</text>
+            <rect x="188" y="120" width="20.0" height="20" rx="4" fill="#059669"/>
+            <text x="215" y="134" fill="#047857" font-weight="700">0.97 ms</text>
+
+            <text x="180" y="168" text-anchor="end">Target lm_head (93% HBM)</text>
+            <rect x="188" y="154" width="15.1" height="20" rx="4" fill="#3b82f6"/>
+            <text x="210" y="168" fill="#1d4ed8" font-weight="700">0.73 ms (870 GB/s)</text>
+
+            <text x="180" y="202" text-anchor="end">DFlash2-W4 + NVFP4 head</text>
+            <rect x="188" y="188" width="14.4" height="20" rx="4" fill="#10b981"/>
+            <text x="210" y="202" fill="#047857" font-weight="700">0.70 ms (0.48 + 0.22)</text>
+
+            <text x="180" y="236" text-anchor="end">Launch / Misc Overhead</text>
+            <rect x="188" y="222" width="13.6" height="20" rx="4" fill="#94a3b8"/>
+            <text x="209" y="236" fill="#475569" font-weight="700">0.66 ms</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="card">
+        <div class="chart-title">Three Critical Engineering Discoveries on Qwen3.8-27B</div>
+        <div class="chart-sub">Bugs caught and solved during profiling and multi-concurrency stress testing</div>
+        <ul style="margin:8px 0 0; padding-left:18px; font-size:13.2px; color:var(--ink-2); line-height:1.55;">
+          <li><strong><code>VLLM_TP4_HIER_CE=0</code> required for <code>H &ge; 5120</code>:</strong> On Qwen3.8's wide hidden dimension (<code>5120</code>), <code>c=4</code> decode batches (<code>32 &times; 5120 &times; 2 = 327 KB</code>) and prefills above <code>262 KB</code> hit a payload corruption bug in <code>Hier4-CE</code> / <code>AllGather-CE</code>. Disabling CE-DMA while keeping <code>VLLM_TP4_HIER2SM=1</code> (<code>BLOCKS=2</code>) kept decode at <code>21.5 us/call</code> and restored 100% clean tools, <code>c=4</code>, and 228K recall.</li>
+          <li><strong><code>--language-model-only</code> + <code>--kv-cache-memory-bytes</code> on 2&times; 3090:</strong> Skipping the unused multimodal vision tower and <code>0.16 GiB</code> image encoder cache reclaimed ~1.5 GiB/GPU, while setting explicit <code>--kv-cache-memory-bytes</code> bypassed vLLM <code>0.34.0rc1</code>'s post-warmup <code>extensible_kv_cache</code> shrink (<code>5.22 &rarr; 2.68 GiB</code>) and dropping <code>--mamba-cache-mode align</code> removed <code>896</code>-token hybrid padding waste.</li>
+          <li><strong>Qwen3.8 MMLU <code>enable_thinking=False</code> fix:</strong> Upstream <code>mmlu_eval.py</code> only sent <code>reasoning_effort: "none"</code>, which Qwen3.8 ignores (emitting <code>&lt;think&gt;</code> tokens and scoring <code>10.35%</code>). Adding <code>enable_thinking: False</code> restored clean <code>83.07%</code> (<code>947/1140</code>, 0 errors) scoring on both rigs.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: QUALITY & RECALL SCORECARD -->
+  <section id="quality">
+    <div class="sec-head">
+      <h2><span class="sec-num">05</span>Quality, Tool Calling &amp; Long-Context Recall Scorecard</h2>
+      <span class="pill green">Zero Meaningful Quality Loss</span>
+    </div>
+
+    <div class="score-grid num">
+      <div class="score-box"><div class="big">83.07% = 83.07%</div><div class="lbl">MMLU-1140 (947/1140 on BOTH 4x BF16 &amp; 2x FP8)</div></div>
+      <div class="score-box"><div class="big">98.5% / 97.5%</div><div class="lbl">GSM8K-200 (4x BF16 / 2x FP8 vs 98.0% Gold)</div></div>
+      <div class="score-box"><div class="big">14/14 · 3/3</div><div class="lbl">Goldens &amp; Agentic Tool Checks (Both Rigs)</div></div>
+      <div class="score-box"><div class="big">100% Recall</div><div class="lbl">Cold &amp; Warm Needles (16K..228K 4x, 16K..64K 2x)</div></div>
+      <div class="score-box"><div class="big">186.2 tok/s</div><div class="lbl">4x BF16 Decode at 228K (4.81&times; Vanilla 38.7)</div></div>
+      <div class="score-box"><div class="big">213.8 tok/s</div><div class="lbl">2x FP8 Decode at 64K (5.5&times; Vanilla)</div></div>
+    </div>
+
+    <div class="table-wrap" style="margin-bottom:20px;">
+      <table class="num">
+        <thead>
+          <tr>
+            <th>Gate / Context Depth</th>
+            <th class="r">Vanilla 4&times; BF16 Gold</th>
+            <th class="r">Optimized 4&times; BF16 (Kapitsa k=11)</th>
+            <th class="r">Optimized 2&times; FP8 (Kapitsa k=11)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Golden Answers</strong></td>
+            <td class="r">14/14</td>
+            <td class="r"><strong>14/14</strong></td>
+            <td class="r"><strong>14/14</strong></td>
+          </tr>
+          <tr class="highlight-row">
+            <td><strong>MMLU-1140 (Letter Logit, 0 errs)</strong></td>
+            <td class="r">83.07% (947/1140)</td>
+            <td class="r"><strong>83.07% (947/1140)</strong></td>
+            <td class="r"><strong>83.07% (947/1140)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>GSM8K-200 Chat Accuracy</strong></td>
+            <td class="r">98.0%</td>
+            <td class="r"><strong>98.5%</strong></td>
+            <td class="r"><strong>97.5%</strong> (98.04% LMX shard)</td>
+          </tr>
+          <tr>
+            <td><strong>Agentic Tools (roundtrip / parallel / json_schema)</strong></td>
+            <td class="r">PASS / PASS / PASS</td>
+            <td class="r"><strong>PASS / PASS / PASS</strong></td>
+            <td class="r"><strong>PASS / PASS / PASS</strong></td>
+          </tr>
+          <tr>
+            <td><strong>16K Cold &amp; Warm Needle Recall / Decode</strong></td>
+            <td class="r">9/9, 9/9 (47.7 tok/s)</td>
+            <td class="r"><strong>9/9, 9/9 (200.0 tok/s)</strong></td>
+            <td class="r"><strong>9/9, 9/9 (203.8 tok/s)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>32K Cold &amp; Warm Needle Recall / Decode</strong></td>
+            <td class="r">9/9, 9/9 (45.8 tok/s)</td>
+            <td class="r"><strong>9/9, 9/9 (221.1 tok/s)</strong></td>
+            <td class="r"><strong>9/9, 9/9 (208.0 tok/s)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>64K Cold &amp; Warm Needle Recall / Decode</strong></td>
+            <td class="r">6/6, 6/6 (43.9 tok/s)</td>
+            <td class="r"><strong>6/6, 6/6 (218.4 tok/s)</strong></td>
+            <td class="r"><strong>6/6, 6/6 (213.8 tok/s)</strong></td>
+          </tr>
+          <tr>
+            <td><strong>128K Cold &amp; Warm Needle Recall / Decode</strong></td>
+            <td class="r">6/6, 6/6 (41.5 tok/s)</td>
+            <td class="r"><strong>6/6, 6/6 (184.4 tok/s)</strong></td>
+            <td class="r">N/A (80K ctx cap)</td>
+          </tr>
+          <tr class="highlight-row">
+            <td><strong>228K / 240K Cold &amp; Warm Recall / Decode</strong></td>
+            <td class="r">6/6, 6/6 (38.7 tok/s @ 240K)</td>
+            <td class="r"><strong>6/6, 6/6 (186.2 tok/s, 4.81&times;)</strong></td>
+            <td class="r">N/A (80K ctx cap)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 6: GITHUB REPOS & RAW AUDIT RECEIPTS -->
+  <section id="github">
+    <div class="sec-head">
+      <h2><span class="sec-num">06</span>Open-Source Repositories (Apache 2.0) &amp; Raw HTML Audit Receipts</h2>
+      <span class="pill green">Reproducible Overlay &amp; Packer</span>
+    </div>
+
+    <div class="grid-3">
+      <div class="pkg-card">
+        <div>
+          <div class="pkg-header">
+            <div class="pkg-name mono">1. qwen38-27b-sm86-tuning</div>
+            <span class="pill green">Qwen3.8 · 4x BF16 &amp; 2x FP8</span>
+          </div>
+          <p style="font-size:13.3px; color:var(--ink-2); margin-top:4px;">
+            Fail-fast SM86 overlay builder (<code>E006a/b/c+E043</code>, <code>E042</code>, <code>E044</code>, <code>E045</code>, <code>E046</code>, <code>E052</code>, <code>E058</code>), 15-second CPU Kapitsa W4A16/W8A16 packer, verifier, profiling notes, and TP4/TP2 launch templates.
+          </p>
+<pre><code>build_qwen38_overlay.py
+verify_overlay.py
+tools/quantize_kapitsa_drafter.py
+docs/PROFILING.md
+examples/launch-tp4-bf16.sh
+examples/launch-tp2-fp8.sh</code></pre>
+        </div>
+        <div>
+          <div style="margin-top:12px;">
+            <span class="pill green">327.3 BF16 / 329.7 FP8</span>
+            <span class="pill blue">Apache 2.0</span>
+          </div>
+          <a class="pkg-link" href="https://github.com/TheInfamousJrod/qwen38-27b-sm86-tuning" target="_blank" rel="noopener">Open on GitHub &rarr;</a>
+        </div>
+      </div>
+
+      <div class="pkg-card">
+        <div>
+          <div class="pkg-header">
+            <div class="pkg-name mono">2. vllm-nvlink-pair-comm</div>
+            <span class="pill violet">Any Model · NVLink + PCIe</span>
+          </div>
+          <p style="font-size:13.3px; color:var(--ink-2); margin-top:4px;">
+            Pure user-space CUDA collectives for NVLink-paired TP4/TP2 (<code>VLLM_TP4_HIER2SM=1</code>, <code>VLLM_TP2_NVLINK=1</code>) and zero-NVLink pure-PCIe workstations (<code>PCIe-CE v1</code>). Use <code>VLLM_TP4_HIER_CE=0</code> on <code>H &ge; 5120</code>.
+          </p>
+<pre><code>vllm_nvlink_pair_comm/
+├── tp4_hierar.py
+├── tp2_nvlink.py
+└── pcie_comm.py
+patch_vllm_comm.py
+verify_comm.py</code></pre>
+        </div>
+        <div>
+          <div style="margin-top:12px;">
+            <span class="pill violet">21.5 us Decode AR</span>
+            <span class="pill slate">Zero Kernel Mods</span>
+          </div>
+          <a class="pkg-link" href="https://github.com/TheInfamousJrod/vllm-nvlink-pair-comm" target="_blank" rel="noopener">Open on GitHub &rarr;</a>
+        </div>
+      </div>
+
+      <div class="pkg-card">
+        <div>
+          <div class="pkg-header">
+            <div class="pkg-name mono">3. Sister Reports &amp; Harness</div>
+            <span class="pill blue">Inkling-2 &amp; Bench Suite</span>
+          </div>
+          <p style="font-size:13.3px; color:var(--ink-2); margin-top:4px;">
+            Explore our sister Inkling-2-Mini report (425.3 tok/s TP4 / 342.9 tok/s TP2 with DFlash2 + Prime) and the end-to-end speed + quality benchmark suite (updated with the Qwen3.8 <code>enable_thinking=False</code> MMLU fix).
+          </p>
+<pre><code>inkling2-sm86-lossless-tuning
+inkling2-dflash2-vllm
+vllm-honest-bench-speed-and-
+  quality-tests (mmlu_eval fix)</code></pre>
+        </div>
+        <div>
+          <div style="margin-top:12px;">
+            <span class="pill green">425.3 tok/s Inkling</span>
+            <span class="pill blue">Speed + Quality</span>
+          </div>
+          <div style="display:flex; gap:14px; flex-wrap:wrap;">
+            <a class="pkg-link" href="https://theinfamousjrod.github.io/inkling2-sm86-lossless-tuning/" target="_blank" rel="noopener">Inkling Report &rarr;</a>
+            <a class="pkg-link" href="https://github.com/TheInfamousJrod/vllm-honest-bench-speed-and-quality-tests" target="_blank" rel="noopener">Bench Suite &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="raw-banner">
+      <div>
+        <h3>Want the Raw Unabridged HTML Audit Receipts?</h3>
+        <p>Inspect the full single-file benchmark HTML reports (MMLU-1140, GSM8K-200, 14 goldens, native tool calls, cold vs. warm needle recall tables, and 1 Hz GPU/CPU telemetry).</p>
+      </div>
+      <div class="raw-btns">
+        <a class="btn-link primary" href="./tp4-bf16-kapitsa-bench-report.html">4&times; 3090 BF16 + Kapitsa (228K) &rarr;</a>
+        <a class="btn-link blue" href="./tp2-fp8-kapitsa-bench-report.html">2&times; 3090 FP8 + Kapitsa (64K) &rarr;</a>
+        <a class="btn-link" href="./tp4-bf16-vanilla-bench-report.html">4&times; 3090 Vanilla BF16 Gold &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div><strong>Qwen3.8-27B SM86 Optimization Report</strong> · <a href="https://github.com/TheInfamousJrod/qwen38-27b-sm86-tuning" target="_blank" rel="noopener" style="color:#2563eb;font-weight:600;text-decoration:none;">github.com/TheInfamousJrod/qwen38-27b-sm86-tuning</a> · Apache 2.0</div>
+    <div>Verified LocalMaxxing: <code>cmx2q7jze001pny01h34b8z83</code> (289.3 tok/s 4x BF16) · <code>cmx2v6z4p00hgny01o29jpt5l</code> (291.0 tok/s 2x FP8)</div>
+  </footer>
+</main>
+</body>
+</html>
