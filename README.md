@@ -142,8 +142,11 @@ See [`docs/PROFILING.md`](docs/PROFILING.md) for the complete `torch.profiler` s
 
 ---
 
-## Companion Toolkits & Credits
+## Companion Toolkits, Mirrors & Credits
 
+- **Interactive Hardware x Model Benchmark Hub:** [GitHub Repo](https://github.com/TheInfamousJrod/local-llm-hardware-benchmarks) | [Live GitHub Pages](https://theinfamousjrod.github.io/local-llm-hardware-benchmarks/) | [Live HF Space](https://huggingface.co/spaces/ronburgundyswanson/local-llm-hardware-benchmarks) | [HF Benchmark Dataset](https://huggingface.co/datasets/ronburgundyswanson/local-llm-hardware-benchmarks-data)
+- **Hugging Face Mirror & Collection:** [`ronburgundyswanson/qwen38-27b-sm86-tuning`](https://huggingface.co/datasets/ronburgundyswanson/qwen38-27b-sm86-tuning) | [Full Toolkit Collection](https://huggingface.co/collections/ronburgundyswanson/local-llm-hardware-benchmarks-and-vllm-tuning-toolkits-6b1474aa4df96aab3c8ed7f6)
+- **Qwen4-35B-A3B SM86 & SM120 tuning:** [`TheInfamousJrod/qwen4-35b-a3b-sm86-sm120-tuning`](https://github.com/TheInfamousJrod/qwen4-35b-a3b-sm86-sm120-tuning)
 - **User-space NVLink4 & Pure-PCIe TP collectives:** [`TheInfamousJrod/vllm-nvlink-pair-comm`](https://github.com/TheInfamousJrod/vllm-nvlink-pair-comm)
 - **Inkling-2-Mini DFlash2 vLLM fixes:** [`TheInfamousJrod/inkling2-dflash2-vllm`](https://github.com/TheInfamousJrod/inkling2-dflash2-vllm)
 - **Inkling-2-Mini SM86 lossless tuning:** [`TheInfamousJrod/inkling2-sm86-lossless-tuning`](https://github.com/TheInfamousJrod/inkling2-sm86-lossless-tuning)
