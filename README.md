@@ -56,8 +56,8 @@ All LocalMaxxing runs were submitted strictly using unmodified public Hugging Fa
 | **4x RTX 3090 BF16** (`Qwen/Qwen3.8-27B`) | KV-cache (`16K, 65K, 131K, 200K`) | All 4 context points | APPROVED (`cmx2r06c5009tny01fct963r7`, `cmx2r0kn4009zny01cx5bh592`, `cmx2r0303009qny01au83uyxf`, `cmx2r0eeb009wny012ftj95pg`) |
 | **4x RTX 3090 BF16** (`Qwen/Qwen3.8-27B`) | 18-cell Inference Matrix (`0..200K` x `c=1,2,4`) | 10 decode + 3 prefill cells | APPROVED |
 | **4x RTX 3090 BF16** (`Qwen/Qwen3.8-27B`) | GSM8K eval shard (`102Q`) | `97.06%` (`99/102`) | APPROVED (`cmx2qyntv006hny0178bc38gb`) |
-| **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | `reasoning-v1` | `291.0 tok/s` (`ttftMs=163.11`) | APPROVED (`cmx2v6z4p00hgny01o29jpt5l`) |
-| **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | `code-v1` | `143.7 tok/s` (`ttftMs=137.11`) | APPROVED (`cmx2v7hw600hjny01if865ejd`) |
+| **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | `reasoning-v1` | `291.0 tok/s` (`ttftMs=163.11`) | APPROVED (`cmxu39vdt003kpl0181xyoae0`) |
+| **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | `code-v1` | `143.7 tok/s` (`ttftMs=137.11`) | APPROVED (`cmxu39xiy003npl010miy3hxm`) |
 | **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | KV-cache (`16K, 65K`) | Both context points | APPROVED (`cmx2v8f0b00hmny01gjcomr1o`, `cmx2v8fse00hpny0175jo9vez`) |
 | **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | Inference Matrix (`0..64K` x `c=1,2,4`) | 6 decode + 2 prefill cells | APPROVED |
 | **2x RTX 3090 FP8** (`Qwen/Qwen3.8-27B-FP8`) | GSM8K eval shard (`102Q`) | `98.04%` (`100/102`) | APPROVED (`cmx2voa5300ijny013s6w3fpe`) |
